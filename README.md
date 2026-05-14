@@ -27,6 +27,7 @@ module.exports = {
         // Eğer gelen komut bizim komutumuzsa işlemleri yap
         if (command === 'ornek') {
             utils.publishMessage(4294967295, "Örnek komut çalıştı!");
+            utils.sendDiscord("Örnek komut Discord'a iletildi.");
         }
     },
 
@@ -35,61 +36,7 @@ module.exports = {
         // Örn: Her 5 dakikada bir çalışacak bir arka plan görevi
         setInterval(() => {
             console.log("Arka plan görevi çalışıyor...");
-            // utils.publishMessage(...)
         }, 300000);
-    }
-};
-```
-
-### Örnek: Otomatik Deprem Botu Yapımı
-
-Sadece komutlara cevap veren değil, kendi kendine çalışan bir bot yapmak için `init` fonksiyonunu kullanabilirsiniz. Örneğin 4.0 üzeri depremleri otomatik bildiren `deprem.js` şu şekilde yazılır:
-
-```javascript
-const axios = require('axios');
-
-module.exports = {
-    name: 'deprem',
-    description: '4.0 ve üzeri AFAD depremlerini otomatik bildirir',
-    
-    init: (utils) => {
-        const MAGNITUDE_THRESHOLD = 4.0;
-        let seenIds = new Set();
-        let isFirstRun = true;
-
-        const checkEarthquakes = async () => {
-            try {
-                const response = await axios.get("https://api.orhanaydogdu.com.tr/deprem/afad/live");
-                const earthquakes = response.data.result || [];
-
-                if (isFirstRun) {
-                    earthquakes.forEach(eq => {
-                        if (eq.earthquake_id) seenIds.add(eq.earthquake_id);
-                    });
-                    isFirstRun = false;
-                    return; // İlk açılışta eski depremleri basma
-                }
-
-                const newEarthquakes = earthquakes.filter(eq => eq.earthquake_id && !seenIds.has(eq.earthquake_id));
-                
-                for (const eq of newEarthquakes.reverse()) {
-                    seenIds.add(eq.earthquake_id);
-                    
-                    const mag = parseFloat(eq.mag || 0);
-                    if (mag >= MAGNITUDE_THRESHOLD) {
-                        const mesaj = `🚨 AFAD DEPREM 🚨\n📍 ${eq.title}\n📏 Büyüklük: ${mag}\n⏬ Derinlik: ${eq.depth} km`;
-                        utils.publishMessage(4294967295, mesaj);
-                        utils.sendDiscord(mesaj, "Deprem Bot", "AFAD");
-                    }
-                }
-            } catch (error) {
-                console.error("Hata:", error.message);
-            }
-        };
-
-        // Her 2 dakikada bir kontrol et
-        setInterval(checkEarthquakes, 120000);
-        checkEarthquakes();
     }
 };
 ```
@@ -99,9 +46,21 @@ module.exports = {
 Bot sistemi, modüllerinize işlerini kolaylaştırmak için bir `utils` objesi gönderir. Bu obje şunları içerir:
 
 *   **`utils.PREFIX`**: Botun ayarlanmış ön eki (örn: `/`). Komutlarınızı kontrol ederken bunu kullanın.
-*   **`utils.publishMessage(hedefId, mesajMetni)`**: Meshtastic ağına mesaj gönderir. 
+*   **`utils.publishMessage(hedefId, mesajMetni)`**: Meshtastic ağına (MQTT üzerinden) mesaj gönderir. 
     *   `4294967295` ID'si tüm ağa (broadcast) gönderim yapmak için kullanılır.
-*   **`utils.sendDiscord(mesajMetni)`**: Eğer sunucu sahibi `.env` dosyasında Discord Webhook ayarlamışsa, bu mesajı ilgili Discord kanalına iletir.
+    *   *Not: Mesajların üst üste binmemesi için sistem otomatik olarak 1 saniye gecikme ekler.*
+*   **`utils.sendDiscord(mesajMetni, longName, shortName)`**: Eğer sunucu sahibi `.env` dosyasında Discord Webhook ayarlamışsa, bu mesajı Discord kanalına iletir.
+    *   `longName` ve `shortName` opsiyoneldir; boş bırakılırsa `.env` içindeki varsayılan bot isimlerini kullanır.
+
+## Örnek Modüller
+
+### 1. Hava Durumu Botu (`weather.js`)
+`/wx [plaka_no]` komutu ile şehirlerin güncel hava durumunu Open-Meteo API'si üzerinden getirir.
+
+### 2. Deprem Botu (`deprem.js`)
+Hem otomatik hem de manuel çalışan gelişmiş bir modüldür:
+*   **Otomatik:** AFAD verilerini 2 dakikada bir kontrol eder ve 4.0 üzeri depremleri anında bildirir.
+*   **Manuel:** `/deprem` komutu yazıldığında, şiddetine bakılmaksızın son kaydedilen deprem bilgisini getirir.
 
 ## Geliştirmeye Katkıda Bulunma (Pull Request)
 
