@@ -15,9 +15,9 @@ module.exports = {
     name: 'modulun_adi', // Modülünüzün kısa adı
     description: 'Bu modülün ne işe yaradığı', // Kısa açıklama
     
-    // Bot bir mesaj aldığında bu fonksiyon çalışır
+    // (Opsiyonel) Bot bir mesaj/komut aldığında bu fonksiyon çalışır
     run: async (message, utils) => {
-        // message: Gelen mesajın metni (örn: "/deprem")
+        // message: Gelen mesajın metni (örn: "/ornek")
         // utils: Bot fonksiyonlarını kullanabilmeniz için yardımcı araçlar
         
         // utils.PREFIX: Botun ön eki (genellikle "/")
@@ -25,47 +25,71 @@ module.exports = {
         const command = args[0].toLowerCase();
 
         // Eğer gelen komut bizim komutumuzsa işlemleri yap
-        if (command === 'komut_adi') {
-            // ... işlemler ...
+        if (command === 'ornek') {
+            utils.publishMessage(4294967295, "Örnek komut çalıştı!");
         }
+    },
+
+    // (Opsiyonel) Bot başlatıldığında YALNIZCA BİR KERE çalışır (Arka plan görevleri/zamanlayıcılar için)
+    init: (utils) => {
+        // Örn: Her 5 dakikada bir çalışacak bir arka plan görevi
+        setInterval(() => {
+            console.log("Arka plan görevi çalışıyor...");
+            // utils.publishMessage(...)
+        }, 300000);
     }
 };
 ```
 
-### Örnek: Deprem Modülü Yapımı
+### Örnek: Otomatik Deprem Botu Yapımı
 
-Diyelim ki ağdaki kullanıcıların son depremleri görebilmesi için bir `/deprem` komutu yapmak istiyorsunuz. `deprem.js` adında bir dosya oluşturup içine şu kodları yazabilirsiniz:
+Sadece komutlara cevap veren değil, kendi kendine çalışan bir bot yapmak için `init` fonksiyonunu kullanabilirsiniz. Örneğin 4.0 üzeri depremleri otomatik bildiren `deprem.js` şu şekilde yazılır:
 
 ```javascript
 const axios = require('axios');
 
 module.exports = {
     name: 'deprem',
-    description: 'Son depremleri gösterir',
+    description: '4.0 ve üzeri AFAD depremlerini otomatik bildirir',
     
-    run: async (message, utils) => {
-        const args = message.substring(utils.PREFIX.length).split(" ");
-        const command = args[0].toLowerCase();
+    init: (utils) => {
+        const MAGNITUDE_THRESHOLD = 4.0;
+        let seenIds = new Set();
+        let isFirstRun = true;
 
-        // Eğer kullanıcı "/deprem" yazdıysa
-        if (command === 'deprem') {
+        const checkEarthquakes = async () => {
             try {
-                // Kandilli veya AFAD API'sinden veri çek
-                const response = await axios.get('https://api.ornekdeprem.com/son-depremler');
-                const sonDeprem = response.data[0]; 
+                const response = await axios.get("https://api.orhanaydogdu.com.tr/deprem/afad/live");
+                const earthquakes = response.data.result || [];
+
+                if (isFirstRun) {
+                    earthquakes.forEach(eq => {
+                        if (eq.earthquake_id) seenIds.add(eq.earthquake_id);
+                    });
+                    isFirstRun = false;
+                    return; // İlk açılışta eski depremleri basma
+                }
+
+                const newEarthquakes = earthquakes.filter(eq => eq.earthquake_id && !seenIds.has(eq.earthquake_id));
                 
-                const mesaj = `Son Deprem: ${sonDeprem.lokasyon} - Büyüklük: ${sonDeprem.siddet} - Derinlik: ${sonDeprem.derinlik}km`;
-                
-                // Meshtastic ağına mesajı gönder (4294967295 = Herkese / Broadcast)
-                utils.publishMessage(4294967295, mesaj);
-                
-                // Eğer Discord entegrasyonu açıksa Discord'a da gönder
-                utils.sendDiscord(mesaj);
-                
+                for (const eq of newEarthquakes.reverse()) {
+                    seenIds.add(eq.earthquake_id);
+                    
+                    const mag = parseFloat(eq.mag || 0);
+                    if (mag >= MAGNITUDE_THRESHOLD) {
+                        const mesaj = `🚨 AFAD DEPREM 🚨\n📍 ${eq.title}\n📏 Büyüklük: ${mag}\n⏬ Derinlik: ${eq.depth} km`;
+                        utils.publishMessage(4294967295, mesaj);
+                        utils.sendDiscord(mesaj, "Deprem Bot", "AFAD");
+                    }
+                }
             } catch (error) {
-                console.error("Deprem verisi çekilirken hata oluştu:", error.message);
+                console.error("Hata:", error.message);
             }
-        }
+        };
+
+        // Her 2 dakikada bir kontrol et
+        setInterval(checkEarthquakes, 120000);
+        checkEarthquakes();
     }
 };
 ```
