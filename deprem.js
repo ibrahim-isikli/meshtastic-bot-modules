@@ -19,10 +19,12 @@ module.exports = {
     description: 'AFAD depremlerini bildirir',
     
     run: async (message, utils) => {
+        console.log(`[Deprem] Gelen mesaj: ${message}`);
         const args = message.substring(utils.PREFIX.length).split(" ");
         const command = args[0].toLowerCase();
 
         if (command === 'deprem') {
+            console.log("[Deprem] Komut algılandı, veriler çekiliyor...");
             try {
                 const response = await axios.get(API_URL);
                 const earthquakes = response.data.result || [];
