@@ -32,7 +32,7 @@ module.exports = {
                 // İlk çalıştırmada eski depremleri "görüldü" olarak işaretle ki hepsini birden basmasın
                 if (isFirstRun) {
                     earthquakes.forEach(eq => {
-                        if (eq.eventID) seenIds.add(eq.eventID);
+                        if (eq.earthquake_id) seenIds.add(eq.earthquake_id);
                     });
                     isFirstRun = false;
                     console.log("[Deprem Bot] Başlangıç verileri çekildi. Yeni depremler bekleniyor...");
@@ -40,11 +40,11 @@ module.exports = {
                 }
 
                 // Gördüğümüz ID'lerde olmayan YENİ depremleri bul
-                const newEarthquakes = earthquakes.filter(eq => eq.eventID && !seenIds.has(eq.eventID));
+                const newEarthquakes = earthquakes.filter(eq => eq.earthquake_id && !seenIds.has(eq.earthquake_id));
                 
                 // Kronolojik sırayla atmak için listeyi ters çeviriyoruz (eskiden yeniye)
                 for (const eq of newEarthquakes.reverse()) {
-                    seenIds.add(eq.eventID); // Görüldü olarak işaretle
+                    seenIds.add(eq.earthquake_id); // Görüldü olarak işaretle
                     
                     const mag = parseFloat(eq.mag || 0);
 
