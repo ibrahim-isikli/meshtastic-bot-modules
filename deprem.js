@@ -32,7 +32,7 @@ module.exports = {
                     const latest = earthquakes[0];
                     const msg = formatEarthquakeShort(latest, "🔍 En Son Deprem:");
                     utils.publishMessage(4294967295, msg);
-                    utils.sendDiscord(msg, "Deprem Bot", "AFAD");
+                    utils.sendDiscord(msg);
                 }
             } catch (err) {
                 console.error("[Deprem Modülü] Manuel sorgu hatası:", err.message);
@@ -68,7 +68,7 @@ module.exports = {
                     if (mag >= MAGNITUDE_THRESHOLD) {
                         const mesaj = formatEarthquakeShort(eq);
                         utils.publishMessage(4294967295, mesaj);
-                        utils.sendDiscord(mesaj, "Deprem Bot", "AFAD");
+                        utils.sendDiscord(mesaj);
                     }
                 }
 
